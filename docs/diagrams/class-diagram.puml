@@ -1,0 +1,87 @@
+@startuml Diagramme_Classes_Global_Examen_SD
+!theme cerulean-outline
+skinparam classAttributeIconSize 0
+
+title Examen Blanc Systemes Distribues - Diagramme de classes global
+
+package "customer-service" {
+  class Customer {
+    +String id
+    +String name
+    +String address
+    +String email
+    +String phone
+  }
+}
+
+package "inventory-service" {
+  class Category {
+    +String id
+    +String name
+    +String description
+  }
+
+  class Product {
+    +String id
+    +String name
+    +double price
+    +int stockQuantity
+    +String categoryId
+  }
+
+  enum ProductState {
+    DISPONIBLE
+    RUPTURE
+    PRODUCTION
+    ABANDON
+  }
+}
+
+package "order-service" {
+  class Order {
+    +String id
+    +String customerId
+    +String deliveryAddress
+    +LocalDate orderDate
+    +LocalDate deliveryDate
+    +OrderStatus status
+    +double totalAmount
+  }
+
+  class OrderLine {
+    +Long id
+    +String productId
+    +int quantity
+    +double unitPrice
+    +double discount
+  }
+
+  enum OrderStatus {
+    CREE
+    ACTIVEE
+    ABANDONNEE
+    EN_PREPARATION
+    EXPEDIEE
+    LIVREE
+  }
+}
+
+package "analytics-service" {
+  class OrderAnalytics {
+    +String key
+    +long count
+    +double totalAmount
+    +int totalQuantity
+    +long windowStart
+    +long windowEnd
+  }
+}
+
+Customer "1" --> "0..*" Order : passe (customerId)
+Category "1" --> "0..*" Product : contient (categoryId)
+Order "1" *-- "1..*" OrderLine : contient
+OrderLine "0..*" --> "1" Product : concerne (productId)
+Product ..> ProductState
+Order ..> OrderStatus
+
+@enduml

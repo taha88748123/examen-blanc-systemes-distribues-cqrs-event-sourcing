@@ -1,0 +1,45 @@
+<header class="navbar">
+  <div class="navbar-inner">
+    <a class="brand" routerLink="/" (click)="closeMenu()">
+      <span class="brand-logo">SD</span>
+      <span class="brand-text">Examen SD <small>E-Commerce CQRS</small></span>
+    </a>
+
+    <button class="burger" type="button" (click)="toggleMenu()" aria-label="Menu">&#9776;</button>
+
+    <nav class="nav-links" [class.open]="menuOpen">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">Accueil</a>
+      <a routerLink="/customers" routerLinkActive="active" (click)="closeMenu()">Clients</a>
+      <a routerLink="/categories" routerLinkActive="active" (click)="closeMenu()">Categories</a>
+      <a routerLink="/products" routerLinkActive="active" (click)="closeMenu()">Produits</a>
+      <a routerLink="/orders" routerLinkActive="active" (click)="closeMenu()">Commandes</a>
+      <a routerLink="/analytics" routerLinkActive="active" (click)="closeMenu()">Analytics <span class="live-dot"></span></a>
+    </nav>
+
+    <div class="auth-zone">
+      @if (auth.authenticated()) {
+        <div class="user-chip" title="Roles Keycloak">
+          <span class="avatar">{{ auth.username().charAt(0).toUpperCase() }}</span>
+          <span class="user-meta">
+            <strong>{{ auth.username() }}</strong>
+            <small>{{ auth.roles().join(', ') || 'aucun role' }}</small>
+          </span>
+        </div>
+        <button class="btn btn-outline btn-sm" type="button" (click)="auth.logout()">Deconnexion</button>
+      } @else {
+        <button class="btn btn-primary btn-sm" type="button" (click)="auth.login()">Se connecter</button>
+      }
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <router-outlet />
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <span>Examen Blanc Systemes Distribues &mdash; ENSET</span>
+    <span>Spring Cloud &middot; Axon Framework &middot; Kafka Streams &middot; MySQL &middot; Keycloak &middot; Angular</span>
+  </div>
+</footer>

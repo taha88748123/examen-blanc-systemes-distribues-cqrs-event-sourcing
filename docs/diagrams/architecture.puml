@@ -1,0 +1,70 @@
+@startuml Architecture_Technique_Examen_SD
+!theme cerulean-outline
+skinparam componentStyle rectangle
+
+title Examen Blanc Systemes Distribues - Architecture technique
+
+package "Presentation" {
+  [Frontend Angular 20\n+ keycloak-js] as ANG
+  [Postman / curl / Swagger UI] as POST
+}
+
+package "Services techniques Spring Cloud" {
+  [API Gateway :8080\nSpring Cloud Gateway\nOAuth2 Resource Server] as GW
+  [Discovery Service (Eureka) :8761] as EU
+  [Config Service :8888\n(profil native)] as CFG
+}
+
+package "Microservices fonctionnels (CQRS + Event Sourcing - Axon)" {
+  [customer-service :8081\nCommand Side / Query Side] as CS
+  [inventory-service :8082\nCommand Side / Query Side] as IS
+  [order-service :8083\nCommand Side / Query Side\nOpenFeign + KafkaTemplate] as OS
+  [analytics-service :8084\nKafka Streams - fenetre 5s\nREST + SSE] as AS
+}
+
+package "Infrastructure" {
+  database "MySQL 8 :3306\ncustomers_db / inventory_db / orders_db" as DB
+  database "Axon Server :8024 / 8124\nEvent Store + Command/Event/Query Bus" as AXON
+  database "Apache Kafka :9092\ntopics order-events / order-analytics" as KAFKA
+  [Keycloak :8180\nRealm enset-realm\nOAuth2 / OIDC] as KC
+}
+
+ANG --> GW : HTTP + JWT Bearer
+POST --> GW : HTTP + JWT Bearer
+ANG ..> KC : Authorization Code + PKCE
+
+GW --> CS : lb://customer-service
+GW --> IS : lb://inventory-service
+GW --> OS : lb://order-service
+GW --> AS : /api/analytics/** (public)
+GW ..> EU
+CS ..> EU
+IS ..> EU
+OS ..> EU
+AS ..> EU
+CS ..> CFG
+IS ..> CFG
+OS ..> CFG
+AS ..> CFG
+GW ..> CFG
+
+CS <--> AXON
+IS <--> AXON
+OS <--> AXON
+
+CS --> DB
+IS --> DB
+OS --> DB
+
+OS --> CS : OpenFeign GET /api/customers/{id}
+OS --> IS : OpenFeign GET /api/products/{id}
+OS --> KAFKA : publish order-events
+KAFKA --> AS : consume order-events
+AS --> KAFKA : publish order-analytics
+
+GW ..> KC : validation JWT (jwk-set-uri)
+CS ..> KC
+IS ..> KC
+OS ..> KC
+
+@enduml

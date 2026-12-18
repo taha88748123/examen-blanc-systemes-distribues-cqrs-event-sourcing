@@ -1,0 +1,286 @@
+# =====================================================================
+# Examen Blanc Systemes Distribues - Deploiement complet
+#   MySQL + Axon Server + Kafka (KRaft) + Keycloak
+#   + 7 microservices Spring Boot + Frontend Angular (nginx)
+#
+#   Demarrage :  docker compose up -d --build
+#   Arret     :  docker compose down          (ajouter -v pour purger les volumes)
+#
+#   Comptes / URLs :
+#     Gateway       : http://localhost:8080
+#     Eureka        : http://localhost:8761
+#     Config Server : http://localhost:8888
+#     Axon Server   : http://localhost:8024
+#     Keycloak      : http://localhost:8180  (admin / admin)
+#     Frontend      : http://localhost:4200
+#     Utilisateurs  : admin/admin (ADMIN+USER)  -  user/user (USER)
+# =====================================================================
+services:
+
+  # ------------------------- Infrastructure -------------------------
+  mysql:
+    image: mysql:8.4
+    container_name: examen-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-init/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - examen-net
+
+  axonserver:
+    image: axoniq/axonserver:latest
+    container_name: examen-axonserver
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "TRUE"
+    ports:
+      - "8024:8024"
+      - "8124:8124"
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8024/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    networks:
+      - examen-net
+
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: examen-kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,INTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka-data:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+    networks:
+      - examen-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: examen-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: 8080
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    networks:
+      - examen-net
+
+  # ------------------------- Services techniques -------------------------
+  discovery-service:
+    build:
+      context: ./discovery-service
+    container_name: examen-discovery
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8761' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - examen-net
+
+  config-service:
+    build:
+      context: ./config-service
+    container_name: examen-config
+    ports:
+      - "8888:8888"
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8888' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - examen-net
+
+  gateway-service:
+    build:
+      context: ./gateway-service
+    container_name: examen-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_SERVER_URL: http://config-service:8888
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/enset-realm/protocol/openid-connect/certs
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - examen-net
+
+  # ------------------------- Microservices fonctionnels -------------------------
+  customer-service:
+    build:
+      context: ./customer-service
+    container_name: examen-customer
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      AXON_AXONSERVER_SERVERS: axonserver:8124
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_SERVER_URL: http://config-service:8888
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/enset-realm/protocol/openid-connect/certs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      axonserver:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - examen-net
+
+  inventory-service:
+    build:
+      context: ./inventory-service
+    container_name: examen-inventory
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      AXON_AXONSERVER_SERVERS: axonserver:8124
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_SERVER_URL: http://config-service:8888
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/enset-realm/protocol/openid-connect/certs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      axonserver:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - examen-net
+
+  order-service:
+    build:
+      context: ./order-service
+    container_name: examen-order
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root
+      AXON_AXONSERVER_SERVERS: axonserver:8124
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_SERVER_URL: http://config-service:8888
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/enset-realm/protocol/openid-connect/certs
+    depends_on:
+      mysql:
+        condition: service_healthy
+      axonserver:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - examen-net
+
+  analytics-service:
+    build:
+      context: ./analytics-service
+    container_name: examen-analytics
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_SERVER_URL: http://config-service:8888
+    depends_on:
+      kafka:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+    networks:
+      - examen-net
+
+  # ------------------------- Frontend Angular -------------------------
+  frontend:
+    build:
+      context: ./frontend
+    container_name: examen-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - gateway-service
+    networks:
+      - examen-net
+
+volumes:
+  mysql-data:
+  axon-data:
+  axon-events:
+  kafka-data:
+
+networks:
+  examen-net:
+    driver: bridge

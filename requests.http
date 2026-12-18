@@ -1,0 +1,126 @@
+### ============================================================
+### Examen Blanc Systemes Distribues - scenarios de test
+### Prerequis : docker compose up -d --build
+### ============================================================
+
+@gateway = http://localhost:8080
+@keycloak = http://localhost:8180
+@realm = enset-realm
+@clientId = enset-client
+@clientSecret = enset-secret
+
+### 1) Token Keycloak - admin (ADMIN + USER)
+# @name tokenAdmin
+POST {{keycloak}}/realms/{{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&client_secret={{clientSecret}}&username=admin&password=admin
+
+### 2) Token Keycloak - user (USER, lecture seule)
+# @name tokenUser
+POST {{keycloak}}/realms/{{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id={{clientId}}&client_secret={{clientSecret}}&username=user&password=user
+
+### 3) Creer un client (remplacer TOKEN_ADMIN par access_token)
+# @name createCustomer
+POST {{gateway}}/api/customers
+Authorization: Bearer TOKEN_ADMIN
+Content-Type: application/json
+
+{
+  "name": "Ali Benali",
+  "address": "12 Rue Mohammed V, Rabat",
+  "email": "ali@enset.ma",
+  "phone": "0601020304"
+}
+
+### 4) Lister les clients
+GET {{gateway}}/api/customers
+Authorization: Bearer TOKEN_ADMIN
+
+### 5) Creer une categorie
+# @name createCategory
+POST {{gateway}}/api/categories
+Authorization: Bearer TOKEN_ADMIN
+Content-Type: application/json
+
+{
+  "name": "Informatique",
+  "description": "Materiel informatique"
+}
+
+### 6) Creer un produit (remplacer CATEGORY_ID)
+# @name createProduct
+POST {{gateway}}/api/products
+Authorization: Bearer TOKEN_ADMIN
+Content-Type: application/json
+
+{
+  "name": "Laptop HP ProBook",
+  "price": 8500,
+  "stockQuantity": 20,
+  "state": "DISPONIBLE",
+  "categoryId": "CATEGORY_ID"
+}
+
+### 7) Lister les produits
+GET {{gateway}}/api/products
+Authorization: Bearer TOKEN_ADMIN
+
+### 8) Creer une commande (remplacer CUSTOMER_ID et PRODUCT_ID)
+# @name createOrder
+POST {{gateway}}/api/orders
+Authorization: Bearer TOKEN_ADMIN
+Content-Type: application/json
+
+{
+  "customerId": "CUSTOMER_ID",
+  "deliveryAddress": "12 Rue Mohammed V, Rabat",
+  "deliveryDate": "2026-12-25",
+  "lines": [
+    { "productId": "PRODUCT_ID", "quantity": 2, "discount": 10 }
+  ]
+}
+
+### 9) Lister les commandes
+GET {{gateway}}/api/orders
+Authorization: Bearer TOKEN_ADMIN
+
+### 10) Changer le statut de la commande (remplacer ORDER_ID) : ACTIVEE, EN_PREPARATION, EXPEDIEE, LIVREE ou ABANDONNEE
+PUT {{gateway}}/api/orders/ORDER_ID/status
+Authorization: Bearer TOKEN_ADMIN
+Content-Type: application/json
+
+{
+  "status": "ACTIVEE"
+}
+
+### 11) Analytics temps reel (public)
+GET {{gateway}}/api/analytics/summary
+
+### 12) Dernieres fenetres de 5 s
+GET {{gateway}}/api/analytics/latest
+
+### 13) Flux SSE temps reel (Executer avec curl -N)
+GET {{gateway}}/api/analytics/stream
+Accept: text/event-stream
+
+### 14) Test 403 : creation avec le role USER
+POST {{gateway}}/api/customers
+Authorization: Bearer TOKEN_USER
+Content-Type: application/json
+
+{
+  "name": "Test",
+  "address": "Rabat",
+  "email": "test@enset.ma",
+  "phone": "0600000000"
+}
+
+### 15) Swagger direct (sans passer par la Gateway)
+GET http://localhost:8081/swagger-ui.html
+GET http://localhost:8082/swagger-ui.html
+GET http://localhost:8083/swagger-ui.html
+GET http://localhost:8084/swagger-ui.html

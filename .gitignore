@@ -1,0 +1,17 @@
+# --- Maven ---
+target/
+*.log
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+
+# --- Frontend / Node ---
+node_modules/
+dist/
+.angular/
+
+# --- OS ---
+.DS_Store
+Thumbs.db

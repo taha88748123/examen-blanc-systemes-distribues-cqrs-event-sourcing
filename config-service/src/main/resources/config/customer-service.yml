@@ -1,0 +1,16 @@
+# Configuration specifique customer-service
+axon:
+  serializer:
+    general: jackson
+    messages: jackson
+    events: jackson
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+logging:
+  level:
+    ma.enset.sd.examen.customer: INFO

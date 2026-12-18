@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>ma.enset.sd</groupId>
+    <artifactId>examen-blanc-sd</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>examen-blanc-sd</name>
+    <description>Examen Blanc Systemes Distribues - Architecture microservices evenementielle (CQRS + Event Sourcing, Axon, Kafka Streams, MySQL, Keycloak, Angular)</description>
+
+    <modules>
+        <module>discovery-service</module>
+        <module>config-service</module>
+        <module>gateway-service</module>
+        <module>customer-service</module>
+        <module>inventory-service</module>
+        <module>order-service</module>
+        <module>analytics-service</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <spring-boot.version>3.4.5</spring-boot.version>
+        <spring-cloud.version>2024.0.1</spring-cloud.version>
+        <axon.version>4.10.1</axon.version>
+        <springdoc.version>2.8.6</springdoc.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+</project>

@@ -1,0 +1,25 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+            - classpath:/config
+            - file:../config-repo
+            - file:./config-repo
+        git:
+          uri: ${CONFIG_GIT_URI:file:../config-repo}
+          default-label: main
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,10 @@
+# Configuration specifique analytics-service
+app:
+  kafka:
+    order-events-topic: order-events
+    order-analytics-topic: order-analytics
+
+logging:
+  level:
+    ma.enset.sd.examen.analytics: INFO
+    org.apache.kafka.streams: WARN

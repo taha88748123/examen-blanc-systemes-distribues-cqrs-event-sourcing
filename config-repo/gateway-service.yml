@@ -1,0 +1,11 @@
+# Configuration specifique gateway-service
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    ma.enset.sd.examen.gateway: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

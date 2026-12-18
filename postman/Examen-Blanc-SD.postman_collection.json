@@ -1,0 +1,366 @@
+{
+  "info": {
+    "_postman_id": "e5a1c0d2-2026-4000-8000-00000000e0e1",
+    "name": "Examen Blanc - Systemes Distribues",
+    "description": "Collection Postman complete : Keycloak (JWT), Customer-Service, Inventory-Service, Order-Service et Analytics-Service via la Gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway", "value": "http://localhost:8080" },
+    { "key": "keycloak", "value": "http://localhost:8180" },
+    { "key": "realm", "value": "enset-realm" },
+    { "key": "clientId", "value": "enset-client" },
+    { "key": "clientSecret", "value": "enset-secret" },
+    { "key": "accessToken", "value": "" },
+    { "key": "userToken", "value": "" },
+    { "key": "customerId", "value": "" },
+    { "key": "categoryId", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Authentification Keycloak",
+      "item": [
+        {
+          "name": "Token admin (password grant)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', json.access_token);",
+                  "const payload = JSON.parse(atob(json.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));",
+                  "console.log('Roles admin :', payload.realm_access.roles);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "{{clientId}}" },
+                { "key": "client_secret", "value": "{{clientSecret}}" },
+                { "key": "username", "value": "admin" },
+                { "key": "password", "value": "admin" }
+              ]
+            },
+            "url": "{{keycloak}}/realms/{{realm}}/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Token user (password grant - lecture seule)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('userToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "{{clientId}}" },
+                { "key": "client_secret", "value": "{{clientSecret}}" },
+                { "key": "username", "value": "user" },
+                { "key": "password", "value": "user" }
+              ]
+            },
+            "url": "{{keycloak}}/realms/{{realm}}/protocol/openid-connect/token"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Customers",
+      "item": [
+        {
+          "name": "Creer un client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('customerId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ali Benali\",\n  \"address\": \"12 Rue Mohammed V, Rabat\",\n  \"email\": \"ali@enset.ma\",\n  \"phone\": \"0601020304\"\n}"
+            },
+            "url": "{{gateway}}/api/customers"
+          }
+        },
+        {
+          "name": "Lister les clients",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{gateway}}/api/customers"
+          }
+        },
+        {
+          "name": "Consulter un client",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{gateway}}/api/customers/{{customerId}}"
+          }
+        },
+        {
+          "name": "Mettre a jour un client",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ali Benali Updated\",\n  \"address\": \"Casablanca\",\n  \"email\": \"ali.updated@enset.ma\",\n  \"phone\": \"0611223344\"\n}"
+            },
+            "url": "{{gateway}}/api/customers/{{customerId}}"
+          }
+        },
+        {
+          "name": "Test USER : creation interdite (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Refuse\",\n  \"address\": \"Rabat\",\n  \"email\": \"refuse@enset.ma\",\n  \"phone\": \"0600000000\"\n}"
+            },
+            "url": "{{gateway}}/api/customers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Inventory",
+      "item": [
+        {
+          "name": "Creer une categorie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('categoryId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Informatique\",\n  \"description\": \"Materiel informatique\"\n}"
+            },
+            "url": "{{gateway}}/api/categories"
+          }
+        },
+        {
+          "name": "Lister les categories",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{gateway}}/api/categories"
+          }
+        },
+        {
+          "name": "Creer un produit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('productId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Laptop HP ProBook\",\n  \"price\": 8500,\n  \"stockQuantity\": 20,\n  \"state\": \"DISPONIBLE\",\n  \"categoryId\": \"{{categoryId}}\"\n}"
+            },
+            "url": "{{gateway}}/api/products"
+          }
+        },
+        {
+          "name": "Lister les produits",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{gateway}}/api/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Orders",
+      "item": [
+        {
+          "name": "Creer une commande",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('orderId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"deliveryAddress\": \"12 Rue Mohammed V, Rabat\",\n  \"deliveryDate\": \"2026-12-25\",\n  \"lines\": [\n    { \"productId\": \"{{productId}}\", \"quantity\": 2, \"discount\": 10 }\n  ]\n}"
+            },
+            "url": "{{gateway}}/api/orders"
+          }
+        },
+        {
+          "name": "Lister les commandes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{gateway}}/api/orders"
+          }
+        },
+        {
+          "name": "Consulter une commande",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{gateway}}/api/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "Activer la commande",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"ACTIVEE\"\n}" },
+            "url": "{{gateway}}/api/orders/{{orderId}}/status"
+          }
+        },
+        {
+          "name": "Passer en preparation",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"EN_PREPARATION\"\n}" },
+            "url": "{{gateway}}/api/orders/{{orderId}}/status"
+          }
+        },
+        {
+          "name": "Expedier",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"EXPEDIEE\"\n}" },
+            "url": "{{gateway}}/api/orders/{{orderId}}/status"
+          }
+        },
+        {
+          "name": "Livrer",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"LIVREE\"\n}" },
+            "url": "{{gateway}}/api/orders/{{orderId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Analytics (temps reel - public)",
+      "item": [
+        {
+          "name": "Synthese globale",
+          "request": { "method": "GET", "url": "{{gateway}}/api/analytics/summary" }
+        },
+        {
+          "name": "Dernieres fenetres de 5 s",
+          "request": { "method": "GET", "url": "{{gateway}}/api/analytics/latest?limit=20" }
+        },
+        {
+          "name": "Historique des fenetres",
+          "request": { "method": "GET", "url": "{{gateway}}/api/analytics/history" }
+        }
+      ]
+    }
+  ]
+}

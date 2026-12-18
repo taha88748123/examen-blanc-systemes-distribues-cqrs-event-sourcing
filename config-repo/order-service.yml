@@ -1,0 +1,20 @@
+# Configuration specifique order-service
+axon:
+  serializer:
+    general: jackson
+    messages: jackson
+    events: jackson
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+app:
+  kafka:
+    order-events-topic: order-events
+
+logging:
+  level:
+    ma.enset.sd.examen.order: INFO
